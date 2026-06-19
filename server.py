@@ -38,6 +38,7 @@ from simple_salesforce import Salesforce
 from simple_salesforce.exceptions import SalesforceError
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, PlainTextResponse
 
@@ -75,7 +76,15 @@ def get_sf_client() -> Salesforce:
     return Salesforce(instance_url=auth["instance_url"], session_id=auth["access_token"])
 
 
-mcp = FastMCP("threadwell-salesforce-readonly")
+mcp = FastMCP(
+    "threadwell-salesforce-readonly",
+    # The managed-agent proxy connects over the public Railway host. FastMCP's default
+    # DNS-rebinding protection only allows localhost Host headers, so it rejects that
+    # connection with 421 "Invalid Host header" (surfaces as ToolboxUnavailableError).
+    # This endpoint is already protected by the bearer-token middleware below and sits
+    # behind Railway's HTTPS proxy, so the localhost host check is unnecessary here.
+    transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+)
 
 
 @mcp.tool()
